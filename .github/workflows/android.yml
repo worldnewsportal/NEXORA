@@ -45,17 +45,52 @@ jobs:
           java-version: 21
           cache: gradle
 
+      # The ubuntu runner image already ships the Android SDK + cmdline-tools at
+      # /usr/local/lib/android/sdk. We use the preinstalled sdkmanager directly:
+      # android-actions/setup-android@v3 fails on current runners because it tries to
+      # install the removed legacy "tools" package.
       - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
+        run: |
+          set -euo pipefail
+          SDK="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-/usr/local/lib/android/sdk}}"
+          echo "ANDROID_SDK_ROOT=$SDK" >> "$GITHUB_ENV"
+          echo "ANDROID_HOME=$SDK" >> "$GITHUB_ENV"
+          if [ -d "$SDK/cmdline-tools/latest/bin" ]; then
+            echo "$SDK/cmdline-tools/latest/bin" >> "$GITHUB_PATH"
+          else
+            ls -d "$SDK"/cmdline-tools/*/bin | sort -V | tail -n 1 >> "$GITHUB_PATH"
+          fi
+          echo "$SDK/platform-tools" >> "$GITHUB_PATH"
+          echo "Using SDK: $SDK"
+          ls "$SDK" || true
 
       - name: Install Android SDK packages
         run: |
           set -euo pipefail
-          yes | sdkmanager --licenses > /dev/null || true
-          sdkmanager "platform-tools" "platforms;android-37"
-          # Install the newest available build-tools (>= 36) for AGP 9.x if not preinstalled.
-          BT="$(sdkmanager --list | grep -oE 'build-tools;3[6-9]\.[0-9]+\.[0-9]+' | sort -V | tail -n 1 || true)"
-          if [ -n "$BT" ]; then yes | sdkmanager "$BT"; fi
+          SDK="$ANDROID_SDK_ROOT"
+          SDKMGR=$(command -v sdkmanager || ls -d "$SDK"/cmdline-tools/*/bin/sdkmanager | sort -V | tail -n 1)
+          echo "sdkmanager: $SDKMGR"
+          "$SDKMGR" --version || true
+          ( (yes || true) | "$SDKMGR" --licenses > /dev/null 2>&1 ) || true
+
+          LIST="$("$SDKMGR" --list 2>/dev/null)"
+          # Capacitor 9 / AGP 9.4.1 asks for compileSdk/targetSdk 37.
+          if printf '%s\n' "$LIST" | grep -q 'platforms;android-37'; then
+            PLATFORM='platforms;android-37'
+          else
+            PLATFORM=$(printf '%s\n' "$LIST" | grep -oE 'platforms;android-[0-9]+' | sort -Vu | tail -n 1)
+          fi
+          BT=$(printf '%s\n' "$LIST" | grep -oE 'build-tools;[0-9]+\.[0-9]+\.[0-9]+' | sort -Vu | tail -n 1)
+          echo "Selected: platform=$PLATFORM build-tools=$BT"
+          PKGS=("platform-tools")
+          [ -n "$PLATFORM" ] && PKGS+=("$PLATFORM")
+          [ -n "$BT" ] && PKGS+=("$BT")
+          echo "Installing: ${PKGS[*]}"
+          "$SDKMGR" "${PKGS[@]}" || "$SDKMGR" --install "${PKGS[@]}"
+          if [ -n "$BT" ]; then
+            echo "$SDK/build-tools/${BT#build-tools;}" >> "$GITHUB_PATH"
+          fi
+          "$SDKMGR" --list_installed | grep -E 'platforms;|build-tools;|platform-tools' || true
 
       - name: Install dependencies
         run: npm ci

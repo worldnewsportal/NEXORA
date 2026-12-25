@@ -106,6 +106,8 @@ Re-run the workflow. Delete the local `.b64` after setting the secret. **Signing
 ## 5. Honest verification status
 
 - Workflow YAML and Capacitor Android scaffolding were generated and `npx cap sync android` was verified locally.
-- **No GitHub Actions run has happened yet** (no remote exists), so the first CI run is **NOT TESTED** until you push. If a step fails (e.g. SDK package name/version on the runner image), open the failed step log and adjust the `sdkmanager` package line in `.github/workflows/android.yml` — the rest of the build is standard `./gradlew` output.
+- **Run history:** (1) First run on 2026-12-25 (`51820764014`, commit `593fca2`) **failed at "Set up Android SDK"** because `android-actions/setup-android@v3` tries to install the removed legacy `tools` sdkmanager package on current runner images (`Failed to find package 'tools'`); all later steps were skipped. (2) Fix: the workflow now uses the runner's preinstalled sdkmanager directly (`/usr/local/lib/android/sdk`), accepts licenses, selects `platforms;android-37` + newest stable build-tools + platform-tools, and installs them. Subsequent runs are recorded below as they happen — do not assume success until a run is green.
+- Earlier docs statements about device/device-artifact validation remain: **no APK has been installed or tested on a physical device** in this session.
+ If a step fails (e.g. SDK package name/version on the runner image), open the failed step log and adjust the `sdkmanager` package line in `.github/workflows/android.yml` — the rest of the build is standard `./gradlew` output.
 - Local Termux APK build was attempted and abandoned per request: use GitHub only. No APK has been installed or tested on a physical device in this session.
 - iOS builds require macOS + Xcode and are **BLOCKED** on Termux; run Capacitor on a Mac/CI macOS runner (`npx cap add ios && npx cap sync ios && xcodebuild`).
