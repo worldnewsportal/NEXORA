@@ -64,33 +64,35 @@ jobs:
           echo "Using SDK: $SDK"
           ls "$SDK" || true
 
-      - name: Install Android SDK packages
+      - name: Install Android SDK packages (best effort)
         run: |
           set -euo pipefail
           SDK="$ANDROID_SDK_ROOT"
           SDKMGR=$(command -v sdkmanager || ls -d "$SDK"/cmdline-tools/*/bin/sdkmanager | sort -V | tail -n 1)
-          echo "sdkmanager: $SDKMGR"
-          "$SDKMGR" --version || true
+          echo "sdkmanager: $SDKMGR ($("$SDKMGR" --version || true))"
+          echo "--- installed platforms ---"; ls "$SDK/platforms" 2>/dev/null || true
+          echo "--- installed build-tools ---"; ls "$SDK/build-tools" 2>/dev/null || true
           ( (yes || true) | "$SDKMGR" --licenses > /dev/null 2>&1 ) || true
-
-          LIST="$("$SDKMGR" --list 2>/dev/null)"
-          # Capacitor 9 / AGP 9.4.1 asks for compileSdk/targetSdk 37.
-          if printf '%s\n' "$LIST" | grep -q 'platforms;android-37'; then
-            PLATFORM='platforms;android-37'
-          else
-            PLATFORM=$(printf '%s\n' "$LIST" | grep -oE 'platforms;android-[0-9]+' | sort -Vu | tail -n 1)
+          "$SDKMGR" --list > /tmp/sdk-list.txt 2>&1 || true
+          echo "--- available 37 entries ---"
+          grep -E "platforms;android-37|build-tools;37\." /tmp/sdk-list.txt | head -10 || true
+          # Best-effort install of what Capacitor 9 / AGP 9.4.1 targets (compileSdk 37).
+          # AGP can also auto-provision missing SDK components once licenses are accepted,
+          # so a failed optional install must not fail the job.
+          for PKG in "platforms;android-37" "platform-tools"; do
+            if grep -qF "$PKG" /tmp/sdk-list.txt; then
+              echo "Installing $PKG"
+              ( (yes || true) | "$SDKMGR" "$PKG" > /tmp/sdk-install.log 2>&1 ) || { echo "sdkmanager install $PKG failed (continuing)"; tail -5 /tmp/sdk-install.log || true; }
+            fi
+          done
+          BT=$(grep -oE 'build-tools;37\.[0-9]+\.[0-9]+' /tmp/sdk-list.txt | sort -Vu | tail -n 1 || true)
+          if [ -n "$BT" ] && [ ! -d "$SDK/build-tools/${BT#build-tools;}" ]; then
+            echo "Installing $BT"
+            ( (yes || true) | "$SDKMGR" "$BT" > /tmp/sdk-install-bt.log 2>&1 ) || { echo "build-tools install failed (continuing)"; tail -5 /tmp/sdk-install-bt.log || true; }
           fi
-          BT=$(printf '%s\n' "$LIST" | grep -oE 'build-tools;[0-9]+\.[0-9]+\.[0-9]+' | sort -Vu | tail -n 1)
-          echo "Selected: platform=$PLATFORM build-tools=$BT"
-          PKGS=("platform-tools")
-          [ -n "$PLATFORM" ] && PKGS+=("$PLATFORM")
-          [ -n "$BT" ] && PKGS+=("$BT")
-          echo "Installing: ${PKGS[*]}"
-          "$SDKMGR" "${PKGS[@]}" || "$SDKMGR" --install "${PKGS[@]}"
-          if [ -n "$BT" ]; then
-            echo "$SDK/build-tools/${BT#build-tools;}" >> "$GITHUB_PATH"
-          fi
-          "$SDKMGR" --list_installed | grep -E 'platforms;|build-tools;|platform-tools' || true
+          "$SDKMGR" --list_installed 2>/dev/null | grep -E 'platforms;|build-tools;|platform-tools' || true
+          # Make Gradle's build-tools + platform-tools binaries visible on PATH.
+          for d in "$SDK"/build-tools/* "$SDK/platform-tools"; do [ -d "$d" ] && echo "$d" >> "$GITHUB_PATH"; done
 
       - name: Install dependencies
         run: npm ci
