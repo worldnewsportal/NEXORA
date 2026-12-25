@@ -1,0 +1,34 @@
+# Dependencies & builds
+node_modules/
+dist/
+dist-ssr/
+*.local
+
+# Environment / secrets — never commit
+.env
+.env.*
+!.env.example
+*.jks
+*.keystore
+keystore.properties
+android/local.properties
+android/keystore.properties
+android/app/nexora-release.jks
+
+# Android / Gradle build output (android/.gitignore adds more)
+android/.gradle/
+android/build/
+android/app/build/
+android/capacitor-cordova-android-plugins/build/
+android/app/src/main/assets/public/
+android/app/src/main/assets/capacitor.config.json
+android/app/src/main/assets/capacitor.plugins.json
+
+# Editor / OS noise
+.DS_Store
+Thumbs.db
+*.log
+coverage/
+.idea/
+.vscode/
+*.iml

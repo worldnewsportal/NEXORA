@@ -1,0 +1,133 @@
+NEXORA ENGINE — PROMPT 02/10 PHASE 2: CORE ARCHITECTURE, ENGINE
+LIFECYCLE, PROJECT FORMAT
+
+Continue from Prompt 01 and read its documentation plus the repository
+state. Do not repeat completed research unless verification is needed.
+Preserve existing implementation.
+
+OBJECTIVE Implement the smallest reliable foundation for a modular
+Three.js-based engine that can run on Web, Android, and iOS through shared runtime and platform adapters.
+
+ARCHITECTURE REQUIREMENTS Design clear boundaries between: 1. Engine
+Core: lifecycle, configuration, service registry, events, logging, time,
+frame loop. 2. Renderer Adapter: WebGL2 baseline and optional WebGPU
+adapter behind a stable interface. 3. Scene System: scene graph,
+entity/component model, scene loading and unloading. 4. Asset System:
+asset identifiers, import metadata, dependency tracking, caching. 5.
+Input System: touch, keyboard, pointer, gamepad where available. 6.
+Physics Adapter: isolated interface; physics must not leak into core
+abstractions. 7. Audio System. 8. UI and editor layer. 9. Platform layer: Web browser, Android WebView, iOS WKWebView, with future desktop adapters. 10. Project
+serialization and migration.
+
+ENGINE CORE Implement: - Explicit create/start/pause/resume/stop/dispose
+lifecycle. - A single controlled frame scheduler using
+requestAnimationFrame. - Delta-time clamping and fixed-step accumulator
+for simulation. - Pause behavior when document visibility changes. -
+Central error reporting and structured logs. - Event bus with typed
+events and safe unsubscribe/dispose. - Configuration validation with
+sensible defaults. - No hidden global singleton unless justified and
+documented. - Resource ownership and deterministic disposal.
+
+PROJECT FORMAT Create a versioned project manifest with: - project
+format version - engine compatibility range - project id and name -
+startup scene - scene list - asset registry - input map - render quality
+profile - physics settings - project settings Use JSON with schema
+validation. Include migration functions from older versions. Never
+silently discard unknown user data.
+
+SCENE FORMAT Define stable IDs for entities and components. Support: -
+transforms - parent-child relationships - enabled/disabled state -
+component type and version - references to assets by stable ID -
+serialization validation Prevent cyclic hierarchy and dangling
+references. Keep serialization deterministic.
+
+ENGINE API Create a documented public API with examples: -
+Engine.create(…) - engine.start() - engine.pause() - engine.resume() -
+engine.dispose() - project.load(…) - scene.create(…) -
+scene.addEntity(…) Avoid exposing raw internal implementation where an
+abstraction is needed.
+
+CODE QUALITY - TypeScript strict mode. - No any unless justified and
+documented. - Clear module boundaries and dependency direction. - No
+circular dependencies. - Unit tests for lifecycle, time-step, event bus,
+project validation, scene serialization and migrations. - Avoid
+excessive abstraction and premature plugin complexity.
+
+CROSS-PLATFORM CONSTRAINTS - Avoid allocating large temporary objects every
+frame. - Reuse typed arrays and scratch objects in hot paths. - Dispose
+GPU resources deterministically. - Support context loss and renderer
+recovery where possible. - Keep editor-only modules out of the runtime
+bundle. - Lazy-load optional modules.
+
+DELIVERABLES Implement the core and project/scene foundations. Add: -
+docs/architecture/ENGINE_ARCHITECTURE.md -
+docs/architecture/PROJECT_AND_SCENE_FORMAT.md - docs/api/CORE_API.md -
+docs/development/BUILD_AND_TEST.md -
+docs/decisions/ADR-0001-CORE-ARCHITECTURE.md Include diagrams (Mermaid
+is acceptable), API examples, folder map, test commands, known
+limitations, and exact next steps for Prompt 03.
+
+Do not implement advanced rendering or editor features yet. Run tests
+and builds, report exact results, and never claim success if commands
+were not run.
+
+NEXORA EDITOR HOST PLATFORM — MANDATORY PRODUCT REQUIREMENT
+This requirement is separate from the platforms to which games are exported.
+
+- NEXORA Editor itself must be delivered as an installable Android application (APK) that can be installed and used directly on an Android phone. A browser-only editor or a website that the user must open in a browser is NOT an acceptable final editor deliverable.
+- The Android Editor APK is the development tool. It is distinct from any game APK/AAB exported by the editor.
+- The Android app must support the complete practical authoring workflow on the phone: create/open projects; browse, import, organize and preview assets; create and edit 3D scenes; manage entities and components; edit transforms and supported properties; edit TypeScript game scripts; run, pause, stop and inspect local play mode; save, reopen and recover projects; view logs/errors; and initiate available build/export workflows.
+- Routine editor use must not require a desktop PC, external mouse, or physical keyboard. Design for touch-first operation, portrait and landscape, Android system bars/safe areas, virtual keyboard, file picker/content URIs, app lifecycle, storage permissions, and interruption/recovery.
+- Web, Android, and iOS are the initial GAME EXPORT targets. This does not mean the editor itself must initially ship on all three platforms. Android is the mandatory initial editor host platform. A browser-based desktop editor may be provided as an additional interface, not as a replacement for the Android APK.
+- Evaluate a maintainable Android packaging/host architecture. Capacitor with a WebView may be considered, but describe it accurately as a native Android application shell hosting web technologies; it does not make Three.js a native renderer. Validate WebGL/WebGPU availability, GPU acceleration, file access, memory pressure, app lifecycle, and real-device performance. If a different host architecture is materially better, compare it with evidence before choosing.
+- Keep the editor application bundle, editor services, shared engine tooling, and exported game runtime clearly separated. Never confuse the editor APK with a game APK.
+- Support offline-first local project creation, editing, saving, and local preview after installation wherever technically feasible. No mandatory account, cloud service, or network connection for core editing.
+- Android game export on the phone must be investigated and implemented only to the extent the Android toolchain, storage, memory, and build environment genuinely permit. If a build step cannot run locally, provide a clearly documented remote CI/build fallback and report the exact boundary. Do not pretend that a remote build is local.
+- iOS game export requires the Apple build/signing toolchain, normally macOS with Xcode and signing configuration or a suitable CI runner. Do not promise iOS IPA generation directly on an Android phone.
+- Test the actual installed Editor APK on physical Android devices when available. If unavailable, label the result unverified and provide reproducible test instructions. Do not claim APK installation, touch behavior, file access, or rendering works without evidence.
+
+NEXORA CANONICAL TECHNICAL DECISIONS — APPLY THROUGHOUT ALL PHASES
+
+PRODUCT IDENTITY
+NEXORA is an independent, general-purpose 3D game engine and editor built around Three.js. It is NOT a single game, game demo, or a project whose goal is merely to produce one playable APK. Its long-term ambition is to let developers create games ranging from simple projects to highly sophisticated productions. Do not claim AAA parity; treat that as an aspiration requiring substantial rendering, tooling, content, performance, and production work.
+
+LANGUAGE POLICY
+- Use TypeScript as the single primary language for the engine, editor logic, public SDK, build orchestration, and game scripting API.
+- Game creators write TypeScript directly through the NEXORA SDK. Do NOT introduce a separate NEXORA Script, custom programming language, custom syntax, compiler, transpiler, or language-learning/documentation burden in the initial roadmap. A custom language may only be reconsidered in a separately approved future proposal after a demonstrated need.
+- JavaScript is the browser/runtime output of the TypeScript toolchain, not a second primary authoring language.
+- Use TSL as the preferred shader/material authoring abstraction where supported by the selected Three.js renderer. Understand that TSL is an API/authoring system, not a general-purpose replacement for TypeScript.
+- WGSL and GLSL are backend shader languages/compatibility outputs as required by Three.js and the selected rendering backend; do not require developers to write both for ordinary game development.
+- Rust is optional and must not be introduced by default. Add Rust/WASM modules only when profiling demonstrates a meaningful bottleneck and a measured benefit justifies the added build, debugging, memory, and portability complexity.
+- Do not add C++, C#, Lua, Python, Kotlin, Swift, Java, or SQL as core engine/game-authoring languages without a specific, documented platform or tooling requirement. Platform-native code may be used narrowly behind adapters when unavoidable.
+- React/TSX may be used for the editor UI if justified by repository architecture. HTML and CSS are web platform technologies, not additional engine programming languages.
+
+CROSS-PLATFORM PRODUCT STRATEGY
+Initial official export targets are:
+1. Web: a standard deployable web build.
+2. Android: installable APK for development/testing and AAB for store distribution.
+3. iOS: an iOS app build/archive suitable for signing and distribution, with IPA packaging according to the Apple toolchain and distribution method.
+
+Design for these three targets from the beginning. A game project should use one shared project format, TypeScript game code, engine APIs, and content pipeline; NEXORA then builds/packages it for each target. Do not promise identical feature availability or performance across platforms: expose capability detection, platform adapters, documented fallbacks, and per-platform settings.
+
+BUILD/PACKAGING POLICY
+- Keep the shared game runtime and platform-specific packaging/build adapters separate.
+- Web builds use the web toolchain and supported browser graphics APIs.
+- Evaluate Capacitor as the initial Android/iOS packaging bridge for the Three.js web runtime. Be explicit: Capacitor packages a web runtime in a native application shell; it does NOT turn Three.js/WebGL into a native C++ renderer or guarantee native-engine performance.
+- Android packaging must use a reproducible Android project/build pipeline (including Gradle/Android tooling where required), producing debug APK and release AAB workflows. Keep signing secrets outside source control.
+- iOS packaging requires Apple's supported toolchain, normally macOS with Xcode, signing identities, and provisioning/distribution configuration. Do not claim an IPA can be built or signed from an Android-only environment. Provide a verified Mac/CI route when local Xcode is unavailable.
+- Web, Android, and iOS need separate build profiles, capability checks, permissions, lifecycle handling, storage behavior, input mapping, and validation.
+- Build outputs must be reproducible and report exact tool versions, commands, artifacts, warnings, and blockers.
+
+FUTURE PLATFORM EXTENSION
+Keep platform abstractions extensible for possible future Windows, macOS, and Linux builds. Console support is a distant, conditional goal requiring platform-holder SDK access, approval, and licensing. Do not implement or advertise future platform support as available until it is actually built and tested.
+
+ARCHITECTURAL GUARDRAILS
+- Three.js is the rendering foundation, while NEXORA supplies the engine systems, editor, project model, SDK, workflows, and build system around it.
+- Keep renderer and platform capabilities behind stable interfaces. WebGL 2 is the compatibility baseline where supported by the target environment; WebGPU is an optional capability-based backend, never an unconditional requirement.
+- Do not assume WebGPU is available in every browser, WebView, Android device, or iOS environment. Verify actual support and feature limits on target versions.
+- Use capability detection rather than user-agent checks alone. Record unsupported features and fallback behavior.
+- Avoid unnecessary language/framework proliferation and premature abstractions. Prefer a small, testable architecture.
+- Do not silently change these decisions. If repository evidence shows a conflict or a better alternative, document the evidence, trade-offs, migration cost, and request/record an explicit architecture decision before changing direction.
+
+PHASE-SPECIFIC CROSS-PLATFORM WORK
+Implement platform interfaces for browser, Android shell, and iOS shell, including lifecycle, storage, file access, input, audio, permissions, safe areas, and capability reporting. Define one versioned project format and shared TypeScript game API across targets. Keep web runtime, editor, and packaged game runtime separate. Define target-specific build profiles and platform adapter contracts, but do not implement the full export pipeline before Prompt 08.

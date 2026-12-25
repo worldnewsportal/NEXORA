@@ -1,0 +1,14 @@
+{
+  "name": "NEXORA Studio — 3D Engine & Editor",
+  "short_name": "NEXORA",
+  "description": "Touch-first 3D game engine and editor (Three.js + Rapier).",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#040816",
+  "theme_color": "#040816",
+  "icons": [
+    { "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+  ]
+}
